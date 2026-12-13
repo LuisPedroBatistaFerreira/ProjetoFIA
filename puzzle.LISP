@@ -45,3 +45,100 @@
    (t T)
    )
 )
+
+(defun substituir-posicao (x linha valor)
+    (cond
+        ((null linha) nil)
+        ((= (- x 1) 0) (cons valor (cdr linha)))
+        (t (cons (car linha) (substituir-posicao (- x 1) (cdr linha) valor)))
+    )
+)
+
+(defun substituir (x y tabuleiro valor)
+    (cond
+        ((null tabuleiro) nil)
+        ((= (- y 1) 0) (cons (substituir-posicao x (car tabuleiro) valor) (cdr tabuleiro)))
+        (t (cons (car tabuleiro) (substituir x (- y 1) (cdr tabuleiro) valor)))
+    )
+)
+
+
+(defun primeira-casa-livre (tabuleiro &optional (y 1))
+     (labels ((linha-casa-livre (linha y &optional (x 1))
+                              (cond 
+                               ((null linha) nil)
+                               ((= (car linha ) 0) (list x y))
+                               (t (linha-casa-livre (cdr linha) y (+ x 1)))
+                              )
+                             )) 
+      (cond
+       ((null tabuleiro) nil)
+       ((linha-casa-livre (car tabuleiro) y))
+       (t (primeira-casa-livre (cdr tabuleiro) (+ y 1)))
+      ))
+)
+
+(defun numero-casas-livres (tabuleiro)
+     (labels ((linha-casas-livres (linha)
+                              (cond 
+                               ((null linha) 0)
+                               ((null (car linha)) (linha-casas-livres (cdr linha)))
+                               ((= (car linha) 0) (+ 1 (linha-casas-livres (cdr linha))))
+                               (t (linha-casas-livres (cdr linha)))
+                              ))
+                             )  
+      (cond
+       ((null tabuleiro) 0)
+       (t (+ (linha-casas-livres (car tabuleiro)) (numero-casas-livres (cdr tabuleiro) )))
+      ))
+)
+
+(defun todas-orientacoes ()
+    (list
+    (list 'I
+          (list '(1 0) '(2 0) '(3 0) '(4 0))
+          (list '(0 1) '(0 2) '(0 3) '(0 4)))
+    (list 'L
+          (list '(1 0) '(2 0) '(3 0) '(3 1))
+          (list '(0 1) '(0 2) '(0 3) '(1 0))
+          (list '(0 1) '(1 1) '(2 1) '(3 1))
+          (list '(1 -3) '(1 -2) '(1 -1) '(1 0))
+          (list '(1 0) '(2 0) '(3 -1) '(3 0))
+          (list '(1 0) '(1 1) '(1 2) '(1 3))
+          (list '(0 1) '(1 0) '(2 0) '(3 0))
+          (list '(0 1) '(0 2) '(0 3) '(1 3)))
+    (list 'P
+          (list '(0 1) '(1 0) '(1 1) '(2 0))
+          (list '(0 1) '(0 2) '(1 1) '(1 2))
+          (list '(1 -1) '(1 0) '(2 -1) '(2 0))
+          (list '(0 1) '(1 0) '(1 1) '(1 2))
+          (list '(0 1) '(1 0) '(1 1) '(2 1))
+          (list '(0 1) '(1 -1) '(1 0) '(1 1))
+          (list '(1 0) '(1 1) '(2 0) '(2 1))
+          (list '(0 1) '(0 2) '(1 0) '(1 1)))
+    (list 'V
+          (list '(1 0) '(2 0) '(2 1) '(2 2))
+          (list '(0 1) '(0 2) '(1 0) '(2 0))
+          (list '(0 1) '(0 2) '(1 2) '(2 2))
+          (list '(1 0) '(2 -2) '(2 -1) '(2 0)))
+    )
+)
+
+(defun deslocamentos (peca orientacao &optional (orientacoes (todas-orientacoes)))
+    (cond
+        ((null orientacoes) nil)
+        ((and (equal peca (car (car orientacoes))) 
+            (and (> orientacao 0)(<= orientacao (length (cdr (car orientacoes)))))) 
+            (nth (- orientacao 1) (cdr (car orientacoes))))
+        (t (deslocamentos peca orientacao (cdr orientacoes)))
+    )
+)
+
+(defun casas-peca (peca orientacao linha coluna)
+    (cond
+        ((deslocamentos peca orientacao) (append (list (list linha coluna)) (mapcar #'(lambda (pos) 
+                                                    (list (+ (nth 0 pos) linha)
+                                                    (+ (nth 1 pos) coluna)))(deslocamentos peca orientacao))))
+    (t nil)
+    )
+)
