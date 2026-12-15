@@ -142,3 +142,17 @@
     (t nil)
     )
 )
+
+(defun testar-jogada (tabuleiro jogada)
+     (let ((casa (primeira-casa-livre tabuleiro)))
+      (eval (cons 'and (mapcar #'(lambda (pos) 
+                                  (celula-livrep 
+                                   (+ (car casa) (cadr pos)) 
+                                   (+ (cadr casa) (car pos)) 
+                                   tabuleiro))
+                        jogada)))))
+
+(defun todas-jogadas-possiveis (tabuleiro)
+    (let ((jogadas (apply #'append (mapcar #'cdr (todas-orientacoes)))))
+        (apply #'append (mapcar #'(lambda (x) (cond ((testar-jogada tabuleiro x) (list x))(t nil))) jogadas)))
+)
