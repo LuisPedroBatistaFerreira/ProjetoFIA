@@ -7,6 +7,10 @@
 (defun tabuleiro-teste ()
   (car (estado-teste)))
 
+(defun pecas-disponiveis (estado)
+    (nth 1 estado)
+)
+
 (defun linha (pos tabuleiro)
    (nth (- pos 1) tabuleiro))
 
@@ -152,7 +156,73 @@
                                    tabuleiro))
                         jogada)))))
 
-(defun todas-jogadas-possiveis (tabuleiro)
-    (let ((jogadas (apply #'append (mapcar #'cdr (todas-orientacoes)))))
-        (apply #'append (mapcar #'(lambda (x) (cond ((testar-jogada tabuleiro x) (list x))(t nil))) jogadas)))
+(defun testar-peca (tabuleiro peca)
+ (apply #'append (mapcar #'(lambda (x) 
+                            (cond 
+                             ((testar-jogada tabuleiro x) (list (car peca) x)) 
+                              (t nil))) 
+                            (retornar-orientacoes (car peca))))
+ )
+
+(defun todas-jogadas-possiveis (estado)
+    (apply #'append (mapcar #'(lambda (x) 
+                                (let ((jogada (testar-peca (estado-tabuleiro estado) x)))
+                                (cond
+                                    ((null jogada) nil)
+                                    (t (list jogada)))))
+
+                                (pecas-disponiveis estado)))
+)
+
+
+(defun retornar-orientacoes (peca &optional (orientacoes (todas-orientacoes))) 
+    (cond
+        ((null orientacoes) nil)
+        ((equal peca (car (car orientacoes))) (cdr (car orientacoes)))
+        (t (retornar-orientacoes peca (cdr orientacoes)))
+    )
+)
+
+(defun orientacoes-possiveis (estado)
+    (apply #'append (mapcar #'(lambda (peca)
+                        (cond
+                           ((= 0 (nth 1 peca)) nil)
+                           (t (retornar-orientacoes (car peca))))) (pecas-disponiveis estado)))
+)
+
+(defun tirar-peca (pecas peca)
+    (cond
+        ((null pecas) nil)
+        ((equal peca (car (car pecas))) (append (list (list (car (car pecas)) (- (nth 1 (car pecas)) 1))) (cdr pecas)))
+        (t (append (list (car pecas))(tirar-peca (cdr pecas) peca)))
+    )
+)
+
+(defun substituir-posicoes (tabuleiro jogada casa)
+        (cond
+            ((null jogada) tabuleiro)
+            (t (substituir-posicoes
+                (substituir 
+                    (+ (car casa) (cadr (car jogada)))
+                    (+ (cadr casa) (car (car jogada)))
+                    tabuleiro
+                    1)
+                (cdr jogada) casa))
+        )
+)
+
+(defun aplicar-jogada (estado jogada)
+    (let* ((casa (primeira-casa-livre (estado-tabuleiro estado)))
+            (tabuleiro-com-casa (substituir (car casa) (cadr casa) (estado-tabuleiro estado) 1)))
+        (list (substituir-posicoes tabuleiro-com-casa (cadr jogada) casa) (tirar-peca (pecas-disponiveis estado) (car jogada)))))
+
+(defun aplicar-todas-jogadas (estado)
+    (mapcar #'(lambda (jogada) (aplicar-jogada estado jogada)) (todas-jogadas-possiveis estado)))
+
+(defun solucaop (estado)
+    (cond
+        ((null estado) nil)
+        ((= 0 (numero-casas-livres (estado-tabuleiro estado))) T)
+        (t nil)
+    )
 )
