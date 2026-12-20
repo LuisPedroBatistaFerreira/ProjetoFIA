@@ -1,34 +1,39 @@
-;;; procura.lisp
-
-;;; Codigo realizado com o auxilio de IA (Gemini e Claude), sendo o mesmo revisto.
-
 (defun cria-no (estado &optional (g 0) (pai nil) (h 0) (jogada nil))
   "Cria um no de procura."
   (list estado g pai h jogada))
 
 (defun no-estado (no)
-  "Devolver o primeiro nó (estado do puzzle)"
+  "Devolver o primeiro no (estado do puzzle)"
   (car no))
 
 (defun no-profundidade (no)
-  "Devolve o segundo elemento (nº de jogadas realizadas)."
+  "Devolve o segundo elemento (no de jogadas realizadas)."
   (second no))
 
 (defun no-pai (no)
-  "Devolve o terceito nó (o nó anterior que gerou este)."
+  "Devolve o terceito no (o no anterior que gerou este)."
   (third no))
 
 (defun no-h (no)
-  "Devolve o quarto nó (o valor da heurística calculado para o estado)."
+  "Devolve o quarto no (o valor da heuristica calculado para o estado)."
   (fourth no))
 
 (defun no-jogada (no)
-  "Devolve o quinto nó (a jogada que levou o user até aqui)."
+  "Devolve o quinto no (a jogada que levou o user ate aqui)."
   (fifth no))
 
 (defun no-f (no)
   "Soma no-profunidade no com no-h no para dar o g + h ao A*"
   (+ (no-profundidade no) (no-h no)))
+
+(defun sucessores (no foperadores)
+  (mapcar #'(lambda (j)
+              (cria-no (aplicar-jogada (no-estado no) j)
+                       (+ 1 (no-profundidade no)) no 0 j))
+          (funcall foperadores (no-estado no))))
+
+(defun no-solucaop (no)
+  (solucaop (no-estado no)))
 
 ;;; Funcoes auxiliares da procura
 
@@ -97,7 +102,7 @@
 ;; Procura na largura (BFS)
 (defun bfs (fsolucao fsucessores operadores abertos fechados
             &optional (gerados 1) (expandidos 0))
-  "Tira o 1.º nó de abertos. Se for solução, devolve logo. Senão, gera os filhos, limpa NILs e repetidos, e cola os novos no fim da fila (FIFO)"
+  "Tira o 1o no de abertos. Se for solucao, devolve logo. Senao, gera os filhos, limpa NILs e repetidos, e cola os novos no fim da fila (FIFO)"
   (cond
     ((null abertos) (list nil gerados expandidos))
     ((funcall fsolucao (car abertos)) (list (car abertos) gerados expandidos))
@@ -118,8 +123,8 @@
 ;; Procura na profundidade (DFS)
 (defun dfs (fsolucao fsucessores operadores abertos fechados profundidade
             &optional (gerados 1) (expandidos 0))
-  "Testa sempre se o nó atual é solução, se já bateu no limite e não é solução deita o nó fora sem expandir.
-   Quando expande, mete os filhos no início da pilha para ir logo ao primeiro ramo."
+  "Testa sempre se o no atual e solucao, se ja bateu no limite e nao e solucao deita o no fora sem expandir.
+   Quando expande, mete os filhos no inicio da pilha para ir logo ao primeiro ramo."
   (cond
     ((null abertos) (list nil gerados expandidos))
     ((funcall fsolucao (car abertos)) (list (car abertos) gerados expandidos))
@@ -150,7 +155,7 @@
 ;; Procura A*
 (defun a-asterisco (fsolucao fsucessores operadores fheuristica abertos fechados
                   &optional (gerados 1) (expandidos 0))
-  "Recebe fheuristica como argumento. Quando expande um nó, calcula o h de cada filho com aplicar-heuristica
+  "Recebe fheuristica como argumento. Quando expande um no, calcula o h de cada filho com aplicar-heuristica
    e usa inserir-nos para colocar em abertos ordenados pelo menor f = g + h."
   (cond
     ((null abertos) (list nil gerados expandidos))

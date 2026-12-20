@@ -1,21 +1,8 @@
-(defun estado-teste ()
-  (list (list(list 0 0 0 0)
-        (list nil 0 0 0)
-        (list nil 0 0 0))
-        (list (list 'L 1) (list 'P 1) (list 'V 1))))
-
-(defun tabuleiro-teste ()
-  (car (estado-teste)))
-
 (defun pecas-disponiveis (estado)
     (nth 1 estado)
 )
 
-(defun linha (pos tabuleiro)
-   (nth (- pos 1) tabuleiro))
 
-(defun coluna (pos tabuleiro)
-  (mapcar #'(lambda (linha) (nth (- pos 1) linha)) tabuleiro))
 
 (defun celula (x y tabuleiro)
   (nth (- x 1) (nth (- y 1) tabuleiro)))
@@ -26,13 +13,6 @@
 (defun estado-pecas (estado)
   (car (cdr estado)))
 
-(defun quantidade-peca (peca lista)
-  (cond 
-   ((null lista) 0)
-   ((equal (car (car lista)) peca) (nth 1 (car lista)))
-   (t (quantidade-peca peca (cdr lista)))
-   )
-)
 
 (defun celula-validap (x y tabuleiro)
   (cond 
@@ -72,7 +52,7 @@
      (labels ((linha-casa-livre (linha y &optional (x 1))
                               (cond 
                                ((null linha) nil)
-                               ((= (car linha ) 0) (list x y))
+                               ((equal (car linha ) 0) (list x y))
                                (t (linha-casa-livre (cdr linha) y (+ x 1)))
                               )
                              )) 
@@ -139,15 +119,6 @@
     )
 )
 
-(defun casas-peca (peca orientacao linha coluna)
-    (cond
-        ((deslocamentos peca orientacao) (append (list (list linha coluna)) (mapcar #'(lambda (pos) 
-                                                    (list (+ (nth 0 pos) linha)
-                                                    (+ (nth 1 pos) coluna)))(deslocamentos peca orientacao))))
-    (t nil)
-    )
-)
-
 (defun testar-jogada (tabuleiro jogada &optional (casa (primeira-casa-livre tabuleiro)))
     (cond
         ((null jogada) T)
@@ -158,42 +129,34 @@
     )
 )
 
-(defun testar-peca (tabuleiro peca)
- (apply #'append (mapcar #'(lambda (x) 
-                            (cond 
-                             ((testar-jogada tabuleiro x) (list (list (car peca) x))) 
-                              (t nil))) 
-                            (retornar-orientacoes (car peca))))
- )
+(defun testar-peca (tabuleiro peca &optional (orientacao 1)
+                                   (casa (primeira-casa-livre tabuleiro)))
+  "Devolve as jogadas (Peca Orientacao Linha Coluna) validas para 'peca'."
+  (let ((desl (deslocamentos (car peca) orientacao)))
+    (cond
+      ((null desl) nil)
+      ((testar-jogada tabuleiro desl casa)
+       (cons (list (car peca) orientacao (cadr casa) (car casa))
+             (testar-peca tabuleiro peca (+ orientacao 1) casa)))
+      (t (testar-peca tabuleiro peca (+ orientacao 1) casa)))))
 
 (defun todas-jogadas-possiveis (estado)
-    (apply #'append
-           (mapcar #'(lambda (peca) (testar-peca (estado-tabuleiro estado) peca))
-                   (pecas-disponiveis estado)))
-)
-
-(defun retornar-orientacoes (peca &optional (orientacoes (todas-orientacoes))) 
-    (cond
-        ((null orientacoes) nil)
-        ((equal peca (car (car orientacoes))) (cdr (car orientacoes)))
-        (t (retornar-orientacoes peca (cdr orientacoes)))
-    )
-)
-
-(defun orientacoes-possiveis (estado)
-    (apply #'append (mapcar #'(lambda (peca)
-                        (cond
-                           ((= 0 (nth 1 peca)) nil)
-                           (t (retornar-orientacoes (car peca))))) (pecas-disponiveis estado)))
-)
+  (cond
+    ((null (primeira-casa-livre (estado-tabuleiro estado))) nil)
+    (t (apply #'append
+              (mapcar #'(lambda (peca) (testar-peca (estado-tabuleiro estado) peca))
+                      (pecas-disponiveis estado))))))
 
 (defun tirar-peca (pecas peca)
-    (cond
-        ((null pecas) nil)
-        ((equal peca (car (car pecas))) (append (list (list (car (car pecas)) (- (nth 1 (car pecas)) 1))) (cdr pecas)))
-        (t (append (list (car pecas))(tirar-peca (cdr pecas) peca)))
-    )
-)
+ (cond
+  ((null pecas) nil)
+  ((equal peca (car (car pecas))) 
+   (if (<= (second (car pecas)) 1)
+    (cdr pecas)
+    (cons (list peca (- (second (car pecas)) 1)) (cdr pecas))))
+  (t (append (list (car pecas))(tirar-peca (cdr pecas) peca)))
+ )
+ )
 
 (defun substituir-posicoes (tabuleiro jogada casa)
         (cond
@@ -209,17 +172,134 @@
 )
 
 (defun aplicar-jogada (estado jogada)
-    (let* ((casa (primeira-casa-livre (estado-tabuleiro estado)))
-            (tabuleiro-com-casa (substituir (car casa) (cadr casa) (estado-tabuleiro estado) 1)))
-        (list (substituir-posicoes tabuleiro-com-casa (cadr jogada) casa) (tirar-peca (pecas-disponiveis estado) (car jogada)))))
+  (let* ((casa (list (fourth jogada) (third jogada)))
+         (desl (deslocamentos (first jogada) (second jogada)))
+         (tab (substituir (car casa) (cadr casa) (estado-tabuleiro estado) 1)))
+    (list (substituir-posicoes tab desl casa)
+          (tirar-peca (pecas-disponiveis estado) (first jogada)))))
 
-(defun aplicar-todas-jogadas (estado)
-    (mapcar #'(lambda (jogada) (aplicar-jogada estado jogada)) (todas-jogadas-possiveis estado)))
 
 (defun solucaop (estado)
     (cond
         ((null estado) nil)
         ((= 0 (numero-casas-livres (estado-tabuleiro estado))) T)
         (t nil)
+    )
+)
+
+(defun heuristica-base (estado)
+    (numero-casas-livres (estado-tabuleiro estado)))
+
+
+(defun casas-livres-linha (linha y &optional (x 1))
+    (cond
+        ((null linha) nil)
+        ((= (car linha) 0)
+         (cons (list x y)
+               (casas-livres-linha (cdr linha) y (+ x 1))))
+        (t
+         (casas-livres-linha (cdr linha) y (+ x 1)))
+    )
+)
+
+(defun casas-livres (tabuleiro &optional (y 1))
+    (cond
+        ((null tabuleiro) nil)
+        (t
+         (append (casas-livres-linha (car tabuleiro) y)
+                 (casas-livres (cdr tabuleiro) (+ y 1))))
+    )
+)
+
+(defun vizinhap (casa1 casa2)
+    (cond
+        ((= (+ (abs (- (car casa1) (car casa2)))
+               (abs (- (cadr casa1) (cadr casa2))))
+            1)
+         T)
+        (t nil)
+    )
+)
+
+(defun vizinhos-livres (casa livres)
+    (cond
+        ((null livres) nil)
+        ((vizinhap casa (car livres))
+         (cons (car livres)
+               (vizinhos-livres casa (cdr livres))))
+        (t
+         (vizinhos-livres casa (cdr livres)))
+    )
+)
+
+(defun retirar-casa (casa casas)
+    (cond
+        ((null casas) nil)
+        ((equal casa (car casas))
+         (cdr casas))
+        (t
+         (cons (car casas)
+               (retirar-casa casa (cdr casas))))
+    )
+)
+
+(defun retirar-casas (casas livres)
+    (cond
+        ((null casas) livres)
+        (t
+         (retirar-casas
+             (cdr casas)
+             (retirar-casa (car casas) livres)))
+    )
+)
+
+(defun expandir-regiao (fronteira livres regiao)
+    (cond
+        ((null fronteira)
+         (list regiao livres))
+        (t
+         (let* ((casa (car fronteira))
+                (vizinhos (vizinhos-livres casa livres))
+                (novas-livres (retirar-casas vizinhos livres)))
+             (expandir-regiao
+                 (append (cdr fronteira) vizinhos)
+                 novas-livres
+                 (append regiao (list casa)))))
+    )
+)
+
+(defun regioes-livres (livres tabuleiro)
+    (cond
+        ((null livres) nil)
+        (t
+         (let* ((casa (car livres))
+                (resultado (expandir-regiao
+                             (list casa)
+                             (cdr livres)
+                             nil))
+                (regiao (car resultado))
+                (novas-livres (cadr resultado)))
+             (cons regiao
+                   (regioes-livres novas-livres tabuleiro))))
+    )
+)
+
+(defun regioes-validasp (regioes)
+    (cond
+        ((null regioes) T)
+        ((= 0 (mod (length (car regioes)) 5))
+         (regioes-validasp (cdr regioes)))
+        (t nil)
+    )
+)
+
+(defun heuristica-melhorada (estado)
+    (let* ((tab (estado-tabuleiro estado))
+           (regioes (regioes-livres (casas-livres tab) tab)))
+        (cond
+            ((regioes-validasp regioes)
+             (/ (numero-casas-livres tab) 5))
+            (t 1000)
+        )
     )
 )

@@ -10,8 +10,8 @@
     "Constroi o pathname para um ficheiro na pasta do projeto."
     (make-pathname :name nome :type tipo :defaults pasta)))
 
-(load (caminho-ficheiro "procura" "lisp"))
-(load (caminho-ficheiro "puzzle" "lisp"))
+(load (caminho-ficheiro "procura" "LISP"))
+(load (caminho-ficheiro "puzzle" "LISP"))
 
 ;;; Funcoes esperadas de puzzle.lisp:
 ;;;   (estado-tabuleiro estado) -> tabuleiro (lista de listas)
@@ -138,6 +138,15 @@
     (format stream "  Fator de ramificacao medio: ~,4F~%" b-medio)
     (format stream "  Tempo de execucao (s): ~,6F~%" tempo)))
 
+(defun escrever-passos (estados jogadas &optional (n 1) (stream t))
+  "Escreve cada jogada seguida do tabuleiro que resulta dela."
+  (cond
+    ((null jogadas) nil)
+    (t
+     (format stream "  Jogada ~D: ~A~%" n (car jogadas))
+     (escrever-tabuleiro (estado-tabuleiro (car estados)) stream)
+     (escrever-passos (cdr estados) (cdr jogadas) (+ n 1) stream))))
+
 (defun escrever-relatorio (titulo-problema estado algoritmo parametro
                            execucao tempo &optional (stream t))
   "Escreve um registo completo de execucao e estatisticas num stream."
@@ -155,7 +164,8 @@
     (escrever-algoritmo algoritmo parametro stream)
     (if (null no-sol)
         (format stream "Solucao: Nao existe solucao.~%")
-        (format stream "Solucao (~D jogadas): ~A~%" prof jogadas))
+        (format stream "Solucao (~D jogadas): ~A~%" prof jogadas)
+        (escrever-passos (cdr (caminho-estados no-sol)) jogadas 1 stream))
     (escrever-estatisticas prof gerados expandidos tempo stream)))
 
 (defun guardar-relatorio (ficheiro titulo-problema estado algoritmo parametro
