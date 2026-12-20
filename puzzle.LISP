@@ -1,6 +1,6 @@
 (defun estado-teste ()
-  (list (list(list 1 1 1 0)
-        (list nil 1 1 0)
+  (list (list(list 0 0 0 0)
+        (list nil 0 0 0)
         (list nil 0 0 0))
         (list (list 'L 1) (list 'P 1) (list 'V 1))))
 
@@ -36,6 +36,7 @@
 
 (defun celula-validap (x y tabuleiro)
   (cond 
+   ((or (< x 1) (< y 1)) nil)
    ((or (< (length (car tabuleiro)) x) (< (length tabuleiro) y)) nil)
    ((null (celula x y tabuleiro)) nil)
    (t T)
@@ -147,33 +148,29 @@
     )
 )
 
-(defun testar-jogada (tabuleiro jogada)
-     (let ((casa (primeira-casa-livre tabuleiro)))
-      (eval (cons 'and (mapcar #'(lambda (pos) 
-                                  (celula-livrep 
-                                   (+ (car casa) (cadr pos)) 
-                                   (+ (cadr casa) (car pos)) 
-                                   tabuleiro))
-                        jogada)))))
+(defun testar-jogada (tabuleiro jogada &optional (casa (primeira-casa-livre tabuleiro)))
+    (cond
+        ((null jogada) T)
+        ((not (celula-livrep (+ (car casa) (cadr (car jogada)))
+                             (+ (cadr casa) (car (car jogada)))
+                             tabuleiro)) nil)
+        (t (testar-jogada tabuleiro (cdr jogada) casa))
+    )
+)
 
 (defun testar-peca (tabuleiro peca)
  (apply #'append (mapcar #'(lambda (x) 
                             (cond 
-                             ((testar-jogada tabuleiro x) (list (car peca) x)) 
+                             ((testar-jogada tabuleiro x) (list (list (car peca) x))) 
                               (t nil))) 
                             (retornar-orientacoes (car peca))))
  )
 
 (defun todas-jogadas-possiveis (estado)
-    (apply #'append (mapcar #'(lambda (x) 
-                                (let ((jogada (testar-peca (estado-tabuleiro estado) x)))
-                                (cond
-                                    ((null jogada) nil)
-                                    (t (list jogada)))))
-
-                                (pecas-disponiveis estado)))
+    (apply #'append
+           (mapcar #'(lambda (peca) (testar-peca (estado-tabuleiro estado) peca))
+                   (pecas-disponiveis estado)))
 )
-
 
 (defun retornar-orientacoes (peca &optional (orientacoes (todas-orientacoes))) 
     (cond
